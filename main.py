@@ -11,7 +11,7 @@ parcel_database = {}
 with open("parcels.csv", "r") as file:
     reader = csv.DictReader(file)
     for row in reader:
-        parcel_database[row["Parcel_ID"]] = row["Status"]
+        parcel_database[row["Parcel_ID"]] = {"Status": row["Status"], "Weight": float(row["Weight"])}
 
 # ----------------------------
 # Open Camera
@@ -38,7 +38,7 @@ while True:
     if current_time - last_scan_time >= scan_interval:
 
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-        #blurred = cv2.GaussianBlur(gray, (5, 5), 0)
+        # blurred = cv2.GaussianBlur(gray, (5, 5), 0)
         result = zxingcpp.read_barcode(gray)
 
         if result:
@@ -48,50 +48,71 @@ while True:
 
             if parcel_id in parcel_database:
 
-                status = parcel_database[parcel_id].lower()
+                status = parcel_database[parcel_id]["Status"].lower()
+                expected_weight = parcel_database[parcel_id]["Weight"]
+
+                print(f"Expected Weight : {expected_weight} kg")
+
+                # Temporary placeholder — replace with actual HX711 reading
+                measured_weight = expected_weight
+
+                print(f"Measured Weight : {measured_weight} kg")
+
+                tolerance = 0.1
 
                 if status == "expected":
 
-                    print("✅ Parcel Found")
-                    print("🔓 Opening Trapdoor...")
+                    if abs(measured_weight - expected_weight) <= tolerance:
 
-                    # -------- Servo OPEN --------
-                    # servo.write(90)
-                    # ----------------------------
+                        print("✅ Weight Matched")
+                        print("✅ Parcel Found")
+                        print("🔓 Opening Trapdoor...")
 
-                    # Non-blocking wait - camera keeps running during 3 seconds
-                    wait_start = time.time()
-                    while time.time() - wait_start < 3:
-                        ret, frame = cap.read()
-                        if ret:
-                            cv2.imshow("Smart Delivery Box", frame)
-                        if cv2.waitKey(1) & 0xFF == ord('q'):
-                            break
+                        # -------- Servo OPEN --------
+                        # servo.write(90)
+                        # ----------------------------
 
-                    print("🔒 Closing Trapdoor...")
+                        # Non-blocking wait — camera stays live during 3 seconds
+                        wait_start = time.time()
+                        while time.time() - wait_start < 3:
+                            ret, frame = cap.read()
+                            if ret:
+                                cv2.imshow("Smart Delivery Box", frame)
+                            if cv2.waitKey(1) & 0xFF == ord('q'):
+                                break
 
-                    # -------- Servo CLOSE --------
-                    # servo.write(0)
-                    # ----------------------------
+                        print("🔒 Closing Trapdoor...")
 
-                    parcel_database[parcel_id] = "delivered"
+                        # -------- Servo CLOSE --------
+                        # servo.write(0)
+                        # ----------------------------
 
-                    with open("parcels.csv", "w", newline="") as file:
-                        writer = csv.writer(file)
-                        writer.writerow(["Parcel_ID", "Status"])
-                        for pid, stat in parcel_database.items():
-                            writer.writerow([pid, stat])
+                        parcel_database[parcel_id]["Status"] = "delivered"
 
-                    print("[DEBUG] CSV saved successfully.")
-                    print("✅ Parcel Delivered")
+                        with open("parcels.csv", "w", newline="") as file:
+                            writer = csv.writer(file)
+                            writer.writerow(["Parcel_ID", "Status", "Weight"])
+                            for pid, data in parcel_database.items():
+                                writer.writerow([pid, data["Status"], data["Weight"]])
+
+                        print("[DEBUG] CSV saved successfully.")
+                        print("✅ Parcel Delivered")
+
+                    else:
+
+                        print("❌ Weight Mismatch")
+                        print("🔒 Trapdoor stays CLOSED")
 
                 elif status == "delivered":
+
                     print("⚠ Already Delivered - Trapdoor stays CLOSED")
 
                 else:
+
                     print("🔒 Keep Trapdoor Closed")
 
             else:
+
                 print("❌ Unknown Parcel - Trapdoor stays CLOSED")
 
         last_scan_time = current_time
