@@ -1,4 +1,5 @@
-Project Title: Smart delivery box
+Project Title: DropGuard
+
 Description:  Delivery fraud and Parcel theft are increasing day by day .Our Smart Delivery Box uses sensor fusion, OpenCV, ZXing and AI to verify every package before securely storing it.
 Physical mechanism:
 1.	Upper lid: Opened by a heavy duty servo motor.
