@@ -1,5 +1,5 @@
-Parcel_ID,Status
-PKG001,delivered
-PKG002,expected
-PKG003,expected
-PKG004,delivered
+Parcel_ID,Status,Weight
+PKG001,delivered,1.2
+PKG002,expected,0.85
+PKG003,delivered,2.1
+PKG004,delivered,1.5
