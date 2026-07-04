@@ -24,14 +24,28 @@ while True:
     ret, frame = cap.read()
     if not ret:
         break
-
+    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+    # ----------------------------
+    # Detect QR first so its region can be excluded from box detection
+    # ----------------------------
+    live_result = zxingcpp.read_barcode(gray)
     # ----------------------------
     # Find Parcel Length and Width -- runs EVERY frame, tracks the real object live
     # ----------------------------
     length_cm, width_cm = 0.0, 0.0
-    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
     blur = cv2.GaussianBlur(gray, (5, 5), 0)
     edges = cv2.Canny(blur, 50, 150)
+    # Block out the QR's region so it can never be picked as the package contour
+    if live_result:
+        pos = live_result.position
+        qr_mask_pts = np.array([
+            [pos.top_left.x, pos.top_left.y],
+            [pos.top_right.x, pos.top_right.y],
+            [pos.bottom_right.x, pos.bottom_right.y],
+            [pos.bottom_left.x, pos.bottom_left.y],
+        ], dtype=np.int32)
+        cv2.fillPoly(edges, [qr_mask_pts], 0)
+
     contours, _ = cv2.findContours(edges, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     if contours:
         largest = max(contours, key=cv2.contourArea)
@@ -48,19 +62,7 @@ while True:
         cv2.putText(frame, f"{length_cm:.1f}cm x {width_cm:.1f}cm",
                     (int(center[0]) - 60, int(center[1]) - 10),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 0), 2)
-    # ----------------------------
-    # QR box -- only drawn when a QR is ACTUALLY visible right now, no leftover box
-    # ----------------------------
-    live_result = zxingcpp.read_barcode(gray)
-    if live_result:
-        pos = live_result.position
-        qr_points = np.array([
-            [pos.top_left.x, pos.top_left.y],
-            [pos.top_right.x, pos.top_right.y],
-            [pos.bottom_right.x, pos.bottom_right.y],
-            [pos.bottom_left.x, pos.bottom_left.y],
-        ], dtype=np.int32)
-        cv2.polylines(frame, [qr_points], isClosed=True, color=(0, 255, 0), thickness=2)
+
     cv2.imshow("Smart Delivery Box", frame)
     current_time = time.time()
     if current_time - last_scan_time >= scan_interval:
@@ -68,8 +70,6 @@ while True:
         if result:
             parcel_id = result.text.strip()
             print(f"\nScanned Parcel ID: {parcel_id}")
-            # QR box already drawn live above -- this block just handles the parcel lookup
-            # length_cm / width_cm already computed above from this same frame
             print(f"Length : {length_cm:.2f} cm")
             print(f"Width  : {width_cm:.2f} cm")
             # ----------------------------
